@@ -6,6 +6,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public class JsonLogicArray implements JsonLogicNode, List<JsonLogicNode> {
   private final List<JsonLogicNode> delegate;
@@ -19,11 +20,13 @@ public class JsonLogicArray implements JsonLogicNode, List<JsonLogicNode> {
     if (delegate.size() < 16) {
       return;
     }
-    Set<String> strings = new HashSet<>();
     for (JsonLogicNode node : delegate) {
       if (!(node instanceof JsonLogicString)) {
         return;
       }
+    }
+    Set<String> strings = new HashSet<>();
+    for (JsonLogicNode node : delegate) {
       strings.add(((JsonLogicString) node).getValue());
     }
     stringIndex = strings;
@@ -68,7 +71,34 @@ public class JsonLogicArray implements JsonLogicNode, List<JsonLogicNode> {
 
   @Override
   public Iterator<JsonLogicNode> iterator() {
-    return mutableView().iterator();
+    Iterator<JsonLogicNode> iterator = delegate.iterator();
+    if (stringIndex == null) {
+      return iterator;
+    }
+
+    return new Iterator<JsonLogicNode>() {
+      @Override
+      public boolean hasNext() {
+        return iterator.hasNext();
+      }
+
+      @Override
+      public JsonLogicNode next() {
+        return iterator.next();
+      }
+
+      @Override
+      public void forEachRemaining(Consumer<? super JsonLogicNode> action) {
+        iterator.forEachRemaining(action);
+      }
+
+      @Override
+      public void remove() {
+        // Evaluation also uses this iterator. Discard the index only when removing an item.
+        stringIndex = null;
+        iterator.remove();
+      }
+    };
   }
 
   @Override

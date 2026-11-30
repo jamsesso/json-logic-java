@@ -9,6 +9,7 @@ import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Locale;
@@ -83,6 +84,19 @@ public class InExpressionTests {
   }
 
   @Test
+  public void nonStringLookupKeepsTheIndexForLaterStringLookups() throws JsonLogicException {
+    JsonLogicOperation op = (JsonLogicOperation) JsonLogicParser.parse(CODE_RULE);
+    JsonLogicEvaluator evaluator = new JsonLogicEvaluator(Collections.singletonList(InExpression.INSTANCE));
+    JsonLogicArray literals = (JsonLogicArray) op.getArguments().get(1);
+    Map<String, String> stringData = Collections.singletonMap("code", "A");
+
+    assertEquals(true, evaluator.evaluate(op, stringData, "$"));
+    assertEquals(false, evaluator.evaluate(op, Collections.singletonMap("code", 1), "$"));
+    assertEquals(Boolean.TRUE, literals.indexedStringMatch("A"));
+    assertEquals(true, evaluator.evaluate(op, stringData, "$"));
+  }
+
+  @Test
   public void testStringIn() throws JsonLogicException {
     assertEquals(true, jsonLogic.apply("{\"in\": [\"race\", \"racecar\"]}", null));
   }
@@ -132,7 +146,7 @@ public class InExpressionTests {
   }
 
   @Test
-  public void editsThroughLiteralListViewsAffectTheNextEvaluation() throws JsonLogicException {
+  public void editsThroughLiteralListIteratorAffectTheNextEvaluation() throws JsonLogicException {
     JsonLogicOperation op = (JsonLogicOperation) JsonLogicParser.parse("{\"in\":[\"B\"," + CODES + "]}");
     JsonLogicEvaluator evaluator = new JsonLogicEvaluator(Collections.singletonList(InExpression.INSTANCE));
     JsonLogicArray literals = (JsonLogicArray) op.getArguments().get(1);
@@ -143,6 +157,27 @@ public class InExpressionTests {
     it.remove();
     assertEquals(false, evaluator.evaluate(op, null, "$"));
     it.add(new JsonLogicString("B"));
+    assertEquals(true, evaluator.evaluate(op, null, "$"));
+  }
+
+  @Test
+  public void iteratorRemovalAffectsTheNextEvaluation() throws JsonLogicException {
+    JsonLogicOperation op = (JsonLogicOperation) JsonLogicParser.parse("{\"in\":[\"B\"," + CODES + "]}");
+    JsonLogicEvaluator evaluator = new JsonLogicEvaluator(Collections.singletonList(InExpression.INSTANCE));
+    JsonLogicArray literals = (JsonLogicArray) op.getArguments().get(1);
+    Iterator<JsonLogicNode> it = literals.iterator();
+    it.next();
+    it.next();
+    assertEquals(Boolean.TRUE, literals.indexedStringMatch("B"));
+    it.remove();
+    assertEquals(false, evaluator.evaluate(op, null, "$"));
+  }
+
+  @Test
+  public void editsThroughLiteralSublistAffectTheNextEvaluation() throws JsonLogicException {
+    JsonLogicOperation op = (JsonLogicOperation) JsonLogicParser.parse("{\"in\":[\"B\"," + CODES + "]}");
+    JsonLogicEvaluator evaluator = new JsonLogicEvaluator(Collections.singletonList(InExpression.INSTANCE));
+    JsonLogicArray literals = (JsonLogicArray) op.getArguments().get(1);
     assertEquals(true, evaluator.evaluate(op, null, "$"));
     literals.subList(1, 2).clear();
     assertEquals(false, evaluator.evaluate(op, null, "$"));
