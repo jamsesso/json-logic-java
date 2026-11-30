@@ -2,13 +2,13 @@ package io.github.jamsesso.jsonlogic;
 
 import org.junit.Test;
 
-import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.RandomAccess;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
@@ -208,35 +208,68 @@ public class VariableTests {
   }
 
   @Test
-  public void indexedVarReadsOnlyTheRequestedListElement() throws JsonLogicException {
-    class CountingList extends AbstractList<Integer> implements RandomAccess {
-      int reads;
+  public void indexedVarNormalizesOnlyTheRequestedArrayListElement() throws JsonLogicException {
+    class CountingNumber extends Number {
+      int conversions;
 
       @Override
-      public Integer get(int index) {
-        reads++;
-        return index;
+      public int intValue() {
+        return 42;
       }
 
       @Override
-      public int size() {
-        return 64;
+      public long longValue() {
+        return intValue();
+      }
+
+      @Override
+      public float floatValue() {
+        return intValue();
+      }
+
+      @Override
+      public double doubleValue() {
+        conversions++;
+        return intValue();
       }
     }
 
-    CountingList items = new CountingList();
+    CountingNumber number = new CountingNumber();
+    List<Number> items = new ArrayList<>(Collections.nCopies(64, number));
     assertEquals(42.0, jsonLogic.apply("{\"var\":42}", items));
-    assertEquals(1, items.reads);
+    assertEquals(1, number.conversions);
 
-    items.reads = 0;
+    number.conversions = 0;
     assertEquals(42.0, jsonLogic.apply("{\"var\":\"items.42\"}", map("items", items)));
-    assertEquals(1, items.reads);
+    assertEquals(1, number.conversions);
+  }
+
+  @Test
+  public void indexedVarUsesCopyOnWriteSnapshotForListWrappers() throws JsonLogicException {
+    CopyOnWriteArrayList<Integer> items = new CopyOnWriteArrayList<Integer>() {
+      @Override
+      public int size() {
+        int size = super.size();
+        // Reproduce a shrink between the size check and the indexed read.
+        clear();
+        return size;
+      }
+    };
+
+    items.add(7);
+    assertEquals(7.0, jsonLogic.apply("{\"var\":[0,\"missing\"]}",
+        Collections.unmodifiableList(items)));
+
+    items.add(7);
+    assertEquals(7.0, jsonLogic.apply("{\"var\":[\"items.0\",\"missing\"]}",
+        map("items", Collections.synchronizedList(items))));
   }
 
   @Test
   public void indexedPrimitiveArrayHandlesValuesAndMissingIndexes() throws JsonLogicException {
     int[] items = {10, 20};
     assertEquals(20.0, jsonLogic.apply("{\"var\":1}", items));
+    assertEquals("missing", jsonLogic.apply("{\"var\":[-1,\"missing\"]}", items));
     assertEquals("missing", jsonLogic.apply("{\"var\":[\"items.2\",\"missing\"]}", map("items", items)));
   }
 

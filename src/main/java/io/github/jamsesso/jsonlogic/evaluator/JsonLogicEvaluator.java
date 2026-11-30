@@ -63,7 +63,7 @@ public class JsonLogicEvaluator {
       int index = ((Number) key).intValue();
 
       if (ArrayLike.isEligible(data)) {
-        Object item = indexedValue(data, index);
+        Object item = indexedValue(prepareIndexedData(data), index);
         return item == MISSING ? defaultValue : item;
       }
 
@@ -97,6 +97,12 @@ public class JsonLogicEvaluator {
     throw new JsonLogicEvaluationException("var first argument must be null, number, or string", jsonPath + "[0]");
   }
 
+  private static Object prepareIndexedData(Object data) {
+    // Other lists can expose snapshot traversal without providing a stable size/get pair.
+    Class<?> type = data.getClass();
+    return type.isArray() || type == ArrayList.class ? data : new ArrayLike(data);
+  }
+
   private static Object indexedValue(Object data, int index) {
     if (data.getClass().isArray()) {
       if (index < 0 || index >= Array.getLength(data)) {
@@ -105,13 +111,7 @@ public class JsonLogicEvaluator {
       return transform(Array.get(data, index));
     }
 
-    List<?> values;
-    if (data instanceof List<?> && data instanceof RandomAccess) {
-      values = (List<?>) data;
-    } else {
-      values = new ArrayLike(data);
-    }
-
+    List<?> values = (List<?>) data;
     if (index < 0 || index >= values.size()) {
       return MISSING;
     }
@@ -120,6 +120,7 @@ public class JsonLogicEvaluator {
 
   private Object evaluatePartialVariable(String key, Object data, String jsonPath) throws JsonLogicEvaluationException {
     if (ArrayLike.isEligible(data)) {
+      Object values = prepareIndexedData(data);
       int index;
 
       try {
@@ -129,7 +130,7 @@ public class JsonLogicEvaluator {
         throw new JsonLogicEvaluationException(e, jsonPath);
       }
 
-      return indexedValue(data, index);
+      return indexedValue(values, index);
     }
 
     if (data instanceof Map) {
