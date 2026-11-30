@@ -3,6 +3,7 @@ package io.github.jamsesso.jsonlogic.evaluator;
 import io.github.jamsesso.jsonlogic.ast.*;
 import io.github.jamsesso.jsonlogic.utils.ArrayLike;
 
+import java.lang.reflect.Array;
 import java.util.*;
 
 public class JsonLogicEvaluator {
@@ -62,11 +63,8 @@ public class JsonLogicEvaluator {
       int index = ((Number) key).intValue();
 
       if (ArrayLike.isEligible(data)) {
-        ArrayLike list = new ArrayLike(data);
-
-        if (index >= 0 && index < list.size()) {
-          return transform(list.get(index));
-        }
+        Object item = indexedValue(prepareIndexedData(data), index);
+        return item == MISSING ? defaultValue : item;
       }
 
       return defaultValue;
@@ -99,9 +97,30 @@ public class JsonLogicEvaluator {
     throw new JsonLogicEvaluationException("var first argument must be null, number, or string", jsonPath + "[0]");
   }
 
+  private static Object prepareIndexedData(Object data) {
+    // Other lists can expose snapshot traversal without providing a stable size/get pair.
+    Class<?> type = data.getClass();
+    return type.isArray() || type == ArrayList.class ? data : new ArrayLike(data);
+  }
+
+  private static Object indexedValue(Object data, int index) {
+    if (data.getClass().isArray()) {
+      if (index < 0 || index >= Array.getLength(data)) {
+        return MISSING;
+      }
+      return transform(Array.get(data, index));
+    }
+
+    List<?> values = (List<?>) data;
+    if (index < 0 || index >= values.size()) {
+      return MISSING;
+    }
+    return transform(values.get(index));
+  }
+
   private Object evaluatePartialVariable(String key, Object data, String jsonPath) throws JsonLogicEvaluationException {
     if (ArrayLike.isEligible(data)) {
-      ArrayLike list = new ArrayLike(data);
+      Object values = prepareIndexedData(data);
       int index;
 
       try {
@@ -111,11 +130,7 @@ public class JsonLogicEvaluator {
         throw new JsonLogicEvaluationException(e, jsonPath);
       }
 
-      if (index < 0 || index >= list.size()) {
-        return MISSING;
-      }
-
-      return transform(list.get(index));
+      return indexedValue(values, index);
     }
 
     if (data instanceof Map) {
