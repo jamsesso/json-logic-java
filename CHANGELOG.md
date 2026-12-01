@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Built with Kotlin 2.4.21, up from 2.3.20, which reached end of life on 2026-06-03.
+
 ## [0.4.0] - 2026-11-12
 
 ### Changed

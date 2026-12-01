@@ -135,7 +135,7 @@ kotlin {
         }
     }
 
-    androidLibrary {
+    android {
         namespace = "co.branch.jsonlogic"
         compileSdk = 36
         minSdk = 21

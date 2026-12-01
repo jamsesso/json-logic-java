@@ -68,7 +68,7 @@ val generateStylesheetSource by tasks.registering {
 }
 
 kotlin {
-    js(IR) {
+    js {
         browser {
             commonWebpackConfig {
                 // index.html's script tag points at this name.
